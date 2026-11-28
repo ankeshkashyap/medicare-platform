@@ -1,0 +1,14 @@
+# Backend
+target/
+.classpath
+.project
+.settings/
+
+# Frontend
+node_modules/
+dist/
+.env
+
+# OS
+.DS_Store
+__MACOSX/

@@ -1,0 +1,94 @@
+# Expected folder layout (every zip extracted next to each other):
+#   medicare/
+#     eureka-server/  api-gateway/  auth-service/  doctor-service/
+#     appointment-service/  billing-service/  medicare-deploy/  <- this file
+#
+# Start everything:   docker compose up --build
+# Only the gateway (8080) and the Eureka dashboard (8761) are published to your machine.
+# MySQL root password: set MYSQL_ROOT_PASSWORD (default "root").
+
+x-eureka: &eureka-env
+  EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka-server:8761/eureka/
+
+x-db: &db-env
+  DB_HOST: mysql
+  DB_USERNAME: root
+  DB_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root}
+
+services:
+  mysql:
+    image: mysql:8.0
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root}
+    volumes:
+      - mysql-data:/var/lib/mysql
+      - ./mysql/schema.sql:/docker-entrypoint-initdb.d/schema.sql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h localhost -uroot -p$$MYSQL_ROOT_PASSWORD"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  eureka-server:
+    build: ../eureka-server
+    ports:
+      - "8761:8761"
+
+  auth-service:
+    build: ../auth-service
+    environment:
+      <<: [*eureka-env, *db-env]
+      JWT_SECRET: ${JWT_SECRET:-medicare-health-alliances-super-secret-key-for-jwt-signing-2024}
+    depends_on:
+      eureka-server:
+        condition: service_started
+      mysql:
+        condition: service_healthy
+
+  doctor-service:
+    build: ../doctor-service
+    environment:
+      <<: [*eureka-env, *db-env]
+    depends_on:
+      eureka-server:
+        condition: service_started
+      mysql:
+        condition: service_healthy
+
+  billing-service:
+    build: ../billing-service
+    environment:
+      <<: [*eureka-env, *db-env]
+    depends_on:
+      eureka-server:
+        condition: service_started
+      mysql:
+        condition: service_healthy
+
+  appointment-service:
+    build: ../appointment-service
+    environment:
+      <<: [*eureka-env, *db-env]
+    depends_on:
+      eureka-server:
+        condition: service_started
+      mysql:
+        condition: service_healthy
+      doctor-service:
+        condition: service_started
+      billing-service:
+        condition: service_started
+
+  api-gateway:
+    build: ../api-gateway
+    ports:
+      - "8080:8080"
+    environment:
+      <<: *eureka-env
+      JWT_SECRET: ${JWT_SECRET:-medicare-health-alliances-super-secret-key-for-jwt-signing-2024}
+    depends_on:
+      - eureka-server
+      - auth-service
+
+volumes:
+  mysql-data:

@@ -1,0 +1,28 @@
+server:
+  port: 8081
+
+spring:
+  application:
+    name: auth-service
+  datasource:
+    # change the two defaults after the colon (or set DB_USERNAME / DB_PASSWORD environment variables)
+    url: jdbc:mysql://${DB_HOST:localhost}:3306/medicare_auth?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+    username: ${DB_USERNAME:root}
+    password: ${DB_PASSWORD:vipulkumar}
+  jpa:
+    hibernate:
+      ddl-auto: update
+    open-in-view: false
+
+# The same secret must be configured in api-gateway (min 32 characters)
+jwt:
+  secret: medicare-health-alliances-super-secret-key-for-jwt-signing-2024
+  expiration-ms: 3600000
+
+eureka:
+  client:
+    service-url:
+      defaultZone: http://localhost:8761/eureka/
+  instance:
+    prefer-ip-address: true
+    instance-id: ${spring.application.name}:${server.port}
